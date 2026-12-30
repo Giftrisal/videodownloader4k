@@ -1,0 +1,602 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VideoDownloader4K - Fast 4K, YouTube, TikTok, Reels & FB Grabber</title>
+  
+  <!-- Primary Meta Tags -->
+  <meta name="title" content="VideoDownloader4K v2.0 Pro - Fast 4K, Bulk & Playlist, TikTok & Reels Grabber">
+  <meta name="description" content="Download 4K & Full HD videos, YouTube playlists, TikTok (No Watermark), and Instagram Reels at 10x turbo speed. Features batch multi-URL queue, built-in FFmpeg merging, and IDM-style auto-detect.">
+  <meta name="keywords" content="video downloader, bulk video downloader, youtube playlist downloader, download youtube video, tiktok downloader without watermark, instagram reels downloader, facebook video download, 4k video downloader, idm alternative windows">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://videodownloader4k.com/">
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://videodownloader4k.com/">
+  <meta property="og:title" content="VideoDownloader4K v2.0 Pro - Bulk 4K & Playlist Grabber">
+  <meta property="og:description" content="Clean, 10x faster video downloader for Windows. 4K FFmpeg muxing, Bulk & Playlist queue, TikTok No Watermark, Instagram Reels, and MP3 audio.">
+  <meta property="og:image" content="https://videodownloader4k.com/assets/videodownloader4k-logo.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VideoDownloader4K v2.0 Pro - Fast 4K, TikTok & Reels Grabber">
+  <meta name="twitter:description" content="Download 4K & Full HD videos, TikTok (No Watermark), Instagram Reels, and MP3 audio directly in browser or Windows App.">
+  <meta name="twitter:image" content="https://videodownloader4k.com/assets/videodownloader4k-logo.png">
+
+  <!-- Favicon -->
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=2">
+  <link rel="manifest" href="/site.webmanifest?v=2">
+  <meta name="theme-color" content="#0276DB">
+  
+  <!-- Google Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;0,9..40,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS -->
+  <link rel="stylesheet" href="styles.css?v=2.21">
+
+  <!-- Schema.org SoftwareApplication Markup for Google SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "VideoDownloader4K",
+    "url": "https://videodownloader4k.com/",
+    "operatingSystem": "Windows 11, Windows 10, Windows 8, Windows 7",
+    "applicationCategory": "MultimediaApplication",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": "4.9",
+      "ratingCount": "1420"
+    },
+    "description": "Download 4K Full HD videos from YouTube, TikTok without watermark, Instagram Reels and Facebook with clipboard auto-detection."
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I download 4K videos online or on Windows?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Paste any public video URL into the online downloader box on videodownloader4k.com to grab MP4/MP3 directly in your browser, or install the free VideoDownloader4K Windows app for 4K/8K Ultra HD and full playlist batch queues."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I download TikTok videos without watermark?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Paste the TikTok video link to download clean HD MP4 without watermark or extract MP3 audio."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is VideoDownloader4K legal and safe?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "VideoDownloader4K is intended strictly for personal archiving, educational fair use, and offline viewing of content owned or permitted by the user."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- Background Ambient Glow -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+
+  <!-- Header / Navigation -->
+  <header class="site-header">
+    <div class="container nav-wrapper">
+      <a href="#" class="brand-logo">
+        <img src="assets/videodownloader4k-logo.png?v=1" alt="VideoDownloader4K" class="site-logo-img">
+      </a>
+
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#platforms">Supported Platforms</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-cta">
+        <a href="#download" class="btn btn-sm btn-primary">
+          <span>⬇️ Free Download</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="container hero-content">
+      <h1 class="hero-title hero-human-title">
+        Save 4K videos, playlists, and reels <span class="hero-accent">without the clutter.</span>
+      </h1>
+
+      <p class="hero-subtitle hero-human-sub">
+        Paste any public link below to download in your browser, or install our lightweight Windows app for 4K Ultra HD, 320kbps MP3, and playlist queues.
+      </p>
+
+      <!-- Interactive Web Downloader Box -->
+      <div class="demo-card hero-tool-card" id="demo">
+        <div class="demo-body">
+          <div class="input-wrapper">
+            <input type="text" id="demo-url" placeholder="Paste a YouTube, TikTok, Instagram Reels, or Facebook link...">
+            <button id="demo-btn" class="btn btn-primary">
+              <span>Download</span>
+            </button>
+          </div>
+          <p class="legal-notice" style="margin: 12px 4px 0; font-size: 12px; color: #475569; text-align: center; line-height: 1.5;">
+            For personal, non-commercial, and fair-use purposes only. Do not download copyrighted content without permission. <a href="terms.html" style="color: #0276DB; text-decoration: underline;">Terms</a> &middot; <a href="dmca.html" style="color: #0276DB; text-decoration: underline;">DMCA Policy</a>
+          </p>
+          <div id="demo-result" class="demo-result hidden">
+            <div class="result-thumb">
+              <img id="demo-img" src="" alt="Thumbnail">
+            </div>
+            <div class="result-info">
+              <h4 id="demo-title">Video Title Preview</h4>
+              <p id="demo-channel">Channel / Author</p>
+              <div class="result-tags">
+                <span id="demo-platform" class="tag">YouTube</span>
+                <span id="demo-quality" class="tag quality">1080p / 4K Ready</span>
+              </div>
+              <div id="download-actions" class="download-action-group">
+                <!-- Dynamically injected real download buttons -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-desktop-bar" id="download">
+        <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn btn-primary hero-win-btn download-trigger">
+          <span>Download for Windows (.exe)</span>
+        </a>
+        <a href="#mac-download" id="mac-dl-btn" class="btn btn-primary hero-mac-btn">
+          <span>Download for Mac (.dmg)</span>
+        </a>
+        <span class="hero-meta-note">Windows 10/11 (64-bit) &amp; macOS (Apple Silicon / Intel) &middot; Free</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Platforms Supported -->
+  <section class="platforms-section" id="platforms">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Supported <span class="gradient-text">Platforms & Formats</span></h2>
+        <p class="section-subtitle">Download high-definition media from the world's most popular platforms without restrictions.</p>
+      </div>
+
+      <div class="platforms-grid">
+        <div class="platform-card">
+          <div class="platform-icon yt">▶️</div>
+          <h3>YouTube 4K & Shorts</h3>
+          <p>Download full 4K, 1080p, 60fps videos and YouTube Shorts with crystal clear merged audio.</p>
+          <ul class="feature-checklist">
+            <li>✓ 4K, 1080p, 720p MP4</li>
+            <li>✓ YouTube Shorts 1-Click</li>
+            <li>✓ High-Quality MP3 Extract</li>
+          </ul>
+        </div>
+
+        <div class="platform-card">
+          <div class="platform-icon tt">🎵</div>
+          <h3>TikTok (No Watermark)</h3>
+          <p>Get clean, pristine videos without any annoying TikTok watermark or logo overlays.</p>
+          <ul class="feature-checklist">
+            <li>✓ 100% Watermark Removed</li>
+            <li>✓ Original HD Audio</li>
+            <li>✓ Fast Batch Saving</li>
+          </ul>
+        </div>
+
+        <div class="platform-card">
+          <div class="platform-icon ig">📸</div>
+          <h3>Instagram Reels & Stories</h3>
+          <p>Save viral Instagram Reels, video posts, and carousel slides in full resolution.</p>
+          <ul class="feature-checklist">
+            <li>✓ High Bitrate Reels</li>
+            <li>✓ Original Creator Audio</li>
+            <li>✓ Carousel Post Media</li>
+          </ul>
+        </div>
+
+        <div class="platform-card">
+          <div class="platform-icon fb">👥</div>
+          <h3>Facebook Watch & Reels</h3>
+          <p>Download public Facebook videos, livestreams recordings, and Reels in Full HD.</p>
+          <ul class="feature-checklist">
+            <li>✓ 1080p HD Facebook Video</li>
+            <li>✓ FB Watch Shows</li>
+            <li>✓ Mobile & Desktop Formats</li>
+          </ul>
+        </div>
+
+        <div class="platform-card highlight-card">
+          <div class="platform-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">📦</div>
+          <h3>Bulk & Multi-URL Queue</h3>
+          <p>Paste 100+ video URLs or import directly from a .txt file. Queues downloads with live progress.</p>
+          <ul class="feature-checklist">
+            <li>✓ Multi-Link Batch Queue</li>
+            <li>✓ Clipboard & File Import</li>
+            <li>✓ Live Total/Completed Counters</li>
+          </ul>
+        </div>
+
+        <div class="platform-card highlight-card">
+          <div class="platform-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">📋</div>
+          <h3>YouTube Playlist Expander</h3>
+          <p>Grab entire albums, courses, or series. Auto-detects playlist URLs and expands every track.</p>
+          <ul class="feature-checklist">
+            <li>✓ Full Playlist Auto-Expansion</li>
+            <li>✓ High-Speed Parallel Extraction</li>
+            <li>✓ Preserves Original Titles</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IDM Style Comparison Table -->
+  <section class="comparison-section" id="comparison">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Why VideoDownloader4K Beats <span class="gradient-text">Spammy Web Tools</span></h2>
+        <p class="section-subtitle">Stop suffering through dangerous popups, fake download buttons, and malware.</p>
+      </div>
+
+      <div class="table-responsive">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th class="highlight">VideoDownloader4K</th>
+              <th>Common Web Downloaders</th>
+              <th>Browser Extensions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Annoying Pop-Up Ads & Viruses</strong></td>
+              <td class="highlight"><span class="badge-good">0% Clean • No Ads</span></td>
+              <td><span class="badge-bad">High (5+ Popups)</span></td>
+              <td><span class="badge-warn">Frequent Ads</span></td>
+            </tr>
+            <tr>
+              <td><strong>Bulk Video & Playlist Downloads</strong></td>
+              <td class="highlight"><span class="badge-good">✓ Full Batch & Playlist Queue</span></td>
+              <td><span class="badge-bad">❌ 1-by-1 only (Manual)</span></td>
+              <td><span class="badge-warn">❌ Fails on large batches</span></td>
+            </tr>
+            <tr>
+              <td><strong>True 4K / 1080p with FFmpeg Audio</strong></td>
+              <td class="highlight"><span class="badge-good">✓ Built-in Lossless Muxing</span></td>
+              <td><span class="badge-bad">Muted or 720p Max</span></td>
+              <td><span class="badge-warn">Limited to 720p</span></td>
+            </tr>
+            <tr>
+              <td><strong>Clipboard Auto-Detection (IDM Mode)</strong></td>
+              <td class="highlight"><span class="badge-good">✓ Automatic on Copy</span></td>
+              <td><span class="badge-bad">❌ Must manually paste</span></td>
+              <td><span class="badge-bad">❌ Browser only</span></td>
+            </tr>
+            <tr>
+              <td><strong>TikTok No-Watermark Quality</strong></td>
+              <td class="highlight"><span class="badge-good">✓ Clean Original HD</span></td>
+              <td><span class="badge-warn">Hit or Miss</span></td>
+              <td><span class="badge-bad">❌ Not supported</span></td>
+            </tr>
+            <tr>
+              <td><strong>Download Speed</strong></td>
+              <td class="highlight"><span class="badge-good">⚡ 10x Multi-Threaded</span></td>
+              <td><span class="badge-bad">Slow & Throttled</span></td>
+              <td><span class="badge-warn">Normal Speed</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it Works -->
+  <section class="how-section" id="how-it-works">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">How It Works in <span class="gradient-text">3 Simple Steps</span></h2>
+        <p class="section-subtitle">Designed for creators, editors, and offline viewers.</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <h3>Copy Any Link</h3>
+          <p>Copy any video URL from YouTube, TikTok, Instagram, or Facebook. VideoDownloader4K auto-detects it in the background.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <h3>Select Quality</h3>
+          <p>Choose your preferred resolution: 4K, 1080p Full HD, 720p, or Audio Only (MP3 320kbps).</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <h3>Download & Enjoy</h3>
+          <p>Click Download. Watch the high-speed progress and play directly or open your destination folder.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing Section (USD) -->
+  <section class="pricing-section" id="pricing">
+    <div class="container">
+      <div class="section-header text-center">
+        <span class="section-badge">SIMPLE PRICING</span>
+        <h2 class="section-title">Start <span class="gradient-text">Free</span>, Upgrade Anytime</h2>
+        <p class="section-subtitle">Transparent USD pricing with zero ads or hidden subscriptions.</p>
+      </div>
+
+      <div class="pricing-grid">
+        <div class="pricing-card">
+          <div>
+            <span class="pricing-badge">FREE</span>
+            <h3>Free Edition</h3>
+            <div class="price-tag">$0 <span>/ forever</span></div>
+            <ul class="pricing-list">
+              <li>✅ Online Web Downloader (720p / 1080p MP4 &amp; MP3)</li>
+              <li>✅ Windows Desktop App (Single Video Downloads)</li>
+              <li>✅ TikTok (No Watermark), Reels &amp; Facebook</li>
+              <li>✅ 100% Ad-Free &amp; Clean Interface</li>
+            </ul>
+          </div>
+          <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn btn-glass" style="width:100%;justify-content:center;">
+            <span>⬇️ Download Free (.exe)</span>
+          </a>
+        </div>
+
+        <div class="pricing-card">
+          <div>
+            <span class="pricing-badge">ANNUAL</span>
+            <h3>Pro Annual</h3>
+            <div class="price-tag">$9.99 <span>/ year</span></div>
+            <ul class="pricing-list">
+              <li>✅ Everything in Free Edition</li>
+              <li>✅ 4K &amp; 8K Ultra HD + 60fps Support</li>
+              <li>✅ Unlimited YouTube Playlists &amp; Bulk Queue</li>
+              <li>✅ Batch 320kbps MP3 Extraction</li>
+            </ul>
+          </div>
+          <a href="mailto:support@videodownloader4k.com?subject=VideoDownloader4K%20Annual%20License" class="btn btn-primary" style="width:100%;justify-content:center;padding:16px 28px;">
+            <span>⚡ Get Annual Plan</span>
+          </a>
+        </div>
+
+        <div class="pricing-card featured">
+          <div>
+            <span class="pricing-badge">BEST VALUE • LIMITED OFFER</span>
+            <h3>Pro Lifetime</h3>
+            <div class="price-tag"><del style="color:#94A3B8;font-size:20px;font-weight:600;margin-right:8px;">$99.99</del>$22.22 <span>/ lifetime</span></div>
+            <ul class="pricing-list">
+              <li>✅ Everything in Pro Annual — Forever</li>
+              <li>✅ One-Time Payment, Zero Renewals</li>
+              <li>✅ Lifetime 4K/8K Engine &amp; yt-dlp Updates</li>
+              <li>✅ Priority Email Support</li>
+            </ul>
+          </div>
+          <a href="mailto:support@videodownloader4k.com?subject=VideoDownloader4K%20Lifetime%20License%20($22.22)" class="btn btn-gradient" style="width:100%;justify-content:center;">
+            <span>🔥 Get Lifetime ($22.22)</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section with SEO Rich Content -->
+  <section class="faq-section" id="faq">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Frequently Asked <span class="gradient-text">Questions</span></h2>
+        <p class="section-subtitle">Everything you need to know about VideoDownloader4K.</p>
+      </div>
+
+      <div class="faq-accordion">
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Is VideoDownloader4K completely free to use?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Yes! VideoDownloader4K provides free Full HD downloading across YouTube, TikTok without watermark, Instagram Reels, and Facebook videos with zero popups or subscriptions.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>How does the IDM-style Clipboard Auto-Detect work?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>When running in your background or minimized, whenever you press <code>Ctrl + C</code> on any supported video URL, VideoDownloader4K automatically catches the link and prompts you to download immediately—saving you time from opening tabs and pasting manually.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Does it remove the TikTok watermark?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Yes. Our extraction engine connects directly to the raw content stream, bypassing the watermark overlay so content creators and editors receive a clean, high-resolution MP4.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>How does the Bulk and Playlist Downloader work?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Version 2.0 Pro includes a dedicated Bulk Downloader tab. You can paste multiple URLs (one per line) or import a .txt file. If you provide a YouTube playlist URL, VideoDownloader4K automatically expands every video in the playlist and queues them with real-time download tracking.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Why does VideoDownloader4K have built-in FFmpeg?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Modern platforms like YouTube deliver 1080p and 4K video as separate video and audio streams. Built-in FFmpeg automatically merges these streams together losslessly during download, guaranteeing you always get pristine video with crisp, synchronous audio with zero manual setup.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Which versions of Windows are supported?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>VideoDownloader4K supports all modern 64-bit Windows installations including Windows 11, Windows 10, Windows 8, and Windows 7.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Is this software legal and safe?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <p>Yes. VideoDownloader4K is intended strictly for personal archiving, educational fair use, and offline viewing of content owned or permitted by the user. It does not circumvent DRM or password protections.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-desktop-bar" id="download">
+        <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn btn-primary hero-win-btn download-trigger">
+          <span>Download for Windows (.exe)</span>
+        </a>
+        <a href="#mac-download" id="mac-dl-btn" class="btn btn-primary hero-mac-btn">
+          <span>Download for Mac (.dmg)</span>
+        </a>
+        <span class="hero-meta-note">Windows 10/11 (64-bit) &amp; macOS (Apple Silicon / Intel) &middot; Free</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA Banner -->
+  <section class="cta-banner">
+    <div class="container cta-card text-center">
+      <h2>Experience The Fastest, Cleanest Video Downloader</h2>
+      <p>Join thousands of video creators and editors who enjoy ad-free 4K downloads & bulk playlist grabbing.</p>
+      <div class="banner-actions">
+        <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn btn-lg btn-gradient download-trigger">
+          <span>⬇️ Download VideoDownloader4K Free (.exe)</span>
+        </a>
+      </div>
+      <p class="cta-sub">Windows 11 / 10 / 8 (64-Bit) • Version 2.0 Pro • 100% Free & Clean</p>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-col brand-col">
+        <div class="brand-logo">
+          <img src="assets/videodownloader4k-logo.png?v=1" alt="VideoDownloader4K" class="site-logo-img">
+        </div>
+        <p class="footer-tagline">
+          Empowering digital creators with lightning-fast, ad-free media archiving tools.
+        </p>
+        <p class="copyright">
+          © 2026 VideoDownloader4K All Rights Reserved.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#download">Download Windows App</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#platforms">Supported Sites</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Popular Tools</h4>
+        <ul>
+          <li><a href="youtube-video-downloader.html">YouTube 4K Downloader</a></li>
+          <li><a href="tiktok-video-downloader.html">TikTok No Watermark</a></li>
+          <li><a href="instagram-reels-downloader.html">Instagram Reels Downloader</a></li>
+          <li><a href="facebook-video-downloader.html">Facebook Video Downloader</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Legal &amp; Policies</h4>
+        <ul>
+          <li><a href="dmca.html">DMCA & Fair Use Policy</a></li>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="https://www.goinfi.biz" target="_blank" rel="noopener">Developed by GOINFI</a></li>
+          <li><a href="mailto:support@videodownloader4k.com">support@videodownloader4k.com</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js?v=9.2"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

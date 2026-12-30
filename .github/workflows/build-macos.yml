@@ -1,0 +1,59 @@
+name: Build macOS DMG (VideoDownloader4K)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - '.github/workflows/build-macos.yml'
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FFmpeg & dependencies
+        run: |
+          brew install ffmpeg
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+
+      - name: Build macOS .app with PyInstaller
+        working-directory: app
+        run: |
+          FFMPEG_BIN="$(which ffmpeg)"
+          FFPROBE_BIN="$(which ffprobe)"
+          pyinstaller --noconfirm --windowed --onedir \
+            --name "VideoDownloader4K" \
+            --collect-all customtkinter \
+            --exclude-module numpy --exclude-module scipy --exclude-module pandas --exclude-module matplotlib \
+            --add-data "assets/app.ico:assets" \
+            --add-binary "${FFMPEG_BIN}:." \
+            --add-binary "${FFPROBE_BIN}:." \
+            main.py
+
+      - name: Package .dmg
+        working-directory: app/dist
+        run: |
+          mkdir -p dmg_stage
+          cp -R "VideoDownloader4K.app" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "VideoDownloader4K" \
+            -srcfolder dmg_stage \
+            -ov -format UDZO \
+            "VideoDownloader4K_Mac_Setup.dmg"
+          shasum -a 256 "VideoDownloader4K_Mac_Setup.dmg"
+
+      - name: Upload Mac DMG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoDownloader4K-Mac-DMG
+          path: app/dist/VideoDownloader4K_Mac_Setup.dmg
+          retention-days: 30

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+app/build/
+app/dist/
+installer/build/
+installer/dist/
+installer/payload.zip
+website/*.exe
+website/*.zip
+website/*.dmg

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://videodownloader4k.com/sitemap.xml
