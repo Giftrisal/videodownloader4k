@@ -1,72 +1,110 @@
 <?php
-// ==============================================================================
-// GOINFI VIDEO DOWNLOADER - DIRECT DOWNLOAD STREAMER
-// Forces direct browser download (Content-Disposition: attachment)
-// Streams data chunk-by-chunk with zero server memory footprint
-// ==============================================================================
+/**
+ * Secure Media Download Proxy for VideoDownloader4K.
+ * Enforces HTTPS-only, strict CDN host allowlist, post-DNS public IP pinning,
+ * TLS certificate verification, streaming size caps, and rate limiting.
+ */
+require_once __DIR__ . '/_security.php';
 
-@set_time_limit(0);
-
-// Disable compression & buffering to stream instantly
-if (function_exists('apache_setenv')) {
-    @apache_setenv('no-gzip', 1);
-}
-@ini_set('zlib.output_compression', 'Off');
-while (ob_get_level()) {
-    ob_end_clean();
-}
-
-$url = isset($_GET['url']) ? trim($_GET['url']) : '';
-$filename = isset($_GET['name']) ? trim($_GET['name']) : 'video.mp4';
-
-if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
-    http_response_code(400);
-    echo 'Invalid download URL.';
+vd4k_send_cors_headers();
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
     exit;
 }
 
-// Clean and sanitize filename
-$filename = preg_replace('/[^a-zA-Z0-9_\-\. ]/', '_', $filename);
-$filename = trim($filename);
-if (empty($filename)) {
-    $filename = 'goinfi_download.mp4';
+vd4k_enforce_rate_limit('download_proxy', 20, 60);
+
+$rawUrl = $_GET['url'] ?? '';
+$rawTitle = $_GET['title'] ?? 'VideoDownloader4K_Video';
+
+$allowedMediaHosts = [
+    'savenow.to',
+    'oceansaver.in',
+    'loader.to',
+    'affadaffa.com',
+    'tikwm.com',
+    'tiktokcdn.com',
+    'tiktokcdn-us.com',
+    'tiktokv.com',
+    'fbcdn.net',
+    'cdninstagram.com',
+    'googlevideo.com',
+    'akamaized.net',
+    'cloudfront.net',
+    'api.goinfi.biz',
+];
+
+$validated = vd4k_validate_external_url($rawUrl, $allowedMediaHosts);
+if ($validated === null) {
+    http_response_code(400);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'error' => 'Invalid or unsupported download URL.']);
+    exit;
 }
-if (!preg_match('/\.(mp4|mp3|m4a|webm|jpg|png)$/i', $filename)) {
-    $filename .= '.mp4';
+
+// Sanitize filename safely
+$safeBase = preg_replace('/[^A-Za-z0-9._-]+/', '_', (string)$rawTitle);
+$safeBase = trim((string)$safeBase, '._-');
+if ($safeBase === '') {
+    $safeBase = 'VideoDownloader4K_Video';
 }
+$safeBase = substr($safeBase, 0, 80);
+$ext = preg_match('/\.(mp3|m4a|webm)$/i', parse_url($validated['url'], PHP_URL_PATH) ?? '', $m) ? strtolower($m[1]) : 'mp4';
+$filename = $safeBase . '.' . $ext;
 
-// Identify appropriate Referer
-$referer = 'https://www.tiktok.com/';
-if (strpos($url, 'instagram') !== false) {
-    $referer = 'https://www.instagram.com/';
-} elseif (strpos($url, 'facebook') !== false) {
-    $referer = 'https://www.facebook.com/';
-}
+$maxBytes = 500 * 1024 * 1024; // 500 MB hard cap
+$bytesWritten = 0;
+$headersSent = false;
 
-// Headers instructing the browser to save the file directly
-header('Content-Description: File Transfer');
-header('Content-Type: application/octet-stream');
-header('Content-Disposition: attachment; filename="' . $filename . '"');
-header('Content-Transfer-Encoding: binary');
-header('Expires: 0');
-header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-header('Pragma: public');
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL => $validated['url'],
+    CURLOPT_RESOLVE => ["{$validated['host']}:{$validated['port']}:{$validated['ip']}"],
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+    CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_SSL_VERIFYPEER => true,
+    CURLOPT_SSL_VERIFYHOST => 2,
+    CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_TIMEOUT => 180,
+    CURLOPT_USERAGENT => 'VideoDownloader4K/2.0',
+    CURLOPT_HEADERFUNCTION => function ($ch, $headerLine) use (&$headersSent, $filename, $ext) {
+        if (!$headersSent && stripos($headerLine, 'HTTP/') === 0) {
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if ($status >= 200 && $status < 300) {
+                $headersSent = true;
+                $mime = ($ext === 'mp3') ? 'audio/mpeg' : (($ext === 'webm') ? 'video/webm' : 'video/mp4');
+                header('Content-Type: ' . $mime);
+                header('Content-Disposition: attachment; filename="' . $filename . '"');
+                header('X-Content-Type-Options: nosniff');
+                header('Cache-Control: no-store');
+            }
+        }
+        return strlen($headerLine);
+    },
+    CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$bytesWritten, $maxBytes) {
+        $len = strlen($chunk);
+        $bytesWritten += $len;
+        if ($bytesWritten > $maxBytes) {
+            return 0; // Abort transfer
+        }
+        echo $chunk;
+        if (ob_get_level() > 0) {
+            @ob_flush();
+        }
+        flush();
+        return $len;
+    },
+]);
 
-// Stream remote media file chunk by chunk
-$ch = curl_init($url);
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
-curl_setopt($ch, CURLOPT_TIMEOUT, 300);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-curl_setopt($ch, CURLOPT_REFERER, $referer);
-curl_setopt($ch, CURLOPT_WRITEFUNCTION, function($ch, $chunk) {
-    echo $chunk;
-    flush();
-    return strlen($chunk);
-});
-
-curl_exec($ch);
+$ok = curl_exec($ch);
+$httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
-exit;
+
+if (!$ok || $httpCode < 200 || $httpCode >= 300) {
+    if (!$headersSent) {
+        http_response_code(502);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'error' => 'Upstream media transfer could not be completed.']);
+    }
+}

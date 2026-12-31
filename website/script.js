@@ -110,7 +110,7 @@
               <a href="goinfi://download?url=${encodeURIComponent(rawUrl)}" id="btn-open-installed-app" class="btn-web-dl" style="font-size: 14px; padding: 11px 22px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 700; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; width: 100%; max-width: 380px; justify-content: center;">
                 <span>🚀 4K / Playlist? Open in Desktop App</span>
               </a>
-              <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn-web-dl app-promo" style="font-size: 13px; padding: 9px 18px; background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; font-weight: 600; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; width: 100%; max-width: 380px; justify-content: center;">
+              <a href="VideoDownloader4K_Setup.exe?v=2.2" class="btn-web-dl app-promo" style="font-size: 13px; padding: 9px 18px; background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; font-weight: 600; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; width: 100%; max-width: 380px; justify-content: center;">
                 <span>📥 Download Free Windows App (.exe)</span>
               </a>
             </div>
@@ -145,8 +145,24 @@
                   const pct = pJson.progress || 0;
                   ytStatusEl.innerHTML = `⏳ Converting (${pct}%)...`;
                   if (pJson.completed && pJson.download_url) {
-                    ytStatusEl.innerHTML = `<a href="${pJson.download_url}" target="_blank" rel="noopener" style="color:#059669;font-weight:700;text-decoration:underline;">✅ Ready! Click here if download does not start automatically</a>`;
-                    window.open(pJson.download_url, '_blank', 'noopener');
+                    let safeHref = '';
+                    try {
+                      const u = new URL(pJson.download_url, window.location.origin);
+                      if (u.protocol === 'https:') safeHref = u.href;
+                    } catch {}
+                    ytStatusEl.textContent = '';
+                    if (safeHref) {
+                      const a = document.createElement('a');
+                      a.href = safeHref;
+                      a.target = '_blank';
+                      a.rel = 'noopener noreferrer';
+                      a.style.cssText = 'color:#059669;font-weight:700;text-decoration:underline;';
+                      a.textContent = '✅ Ready! Click here if download does not start automatically';
+                      ytStatusEl.appendChild(a);
+                      window.open(safeHref, '_blank', 'noopener,noreferrer');
+                    } else {
+                      ytStatusEl.textContent = '⚠️ Invalid download link returned. Please try again.';
+                    }
                     done = true;
                     break;
                   }
@@ -156,7 +172,7 @@
                 ytStatusEl.innerHTML = '⚠️ Conversion timed out. Please try 720p or use the Windows App above.';
               }
             } catch (e) {
-              ytStatusEl.innerHTML = `⚠️ ${e.message || 'Conversion busy. Try again or use the Windows App above.'}`;
+              ytStatusEl.textContent = `⚠️ ${(e && e.message) ? e.message : 'Conversion busy. Try again or use the Windows App above.'}`;
             } finally {
               document.querySelectorAll('.yt-web-dl').forEach(b => b.disabled = false);
             }
@@ -171,7 +187,7 @@
             const timer = setTimeout(() => {
               if (!appDetected) {
                 if (confirm('It looks like Desktop App is not open or installed on your PC.\n\nWould you like to download the free setup installer?')) {
-                  window.location.href = 'Goinfi_Video_Downloader_Setup.exe?v=2.1';
+                  window.location.href = 'VideoDownloader4K_Setup.exe?v=2.2';
                 }
               }
             }, 2500);
@@ -211,7 +227,7 @@
                 <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=mp3" class="btn-web-dl audio" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
                   <span>🎵 Direct Download MP3 Audio</span>
                 </a>
-                <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn-web-dl app-promo" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                <a href="VideoDownloader4K_Setup.exe?v=2.2" class="btn-web-dl app-promo" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
                   <span>⚡ Desktop App</span>
                 </a>
               `;
@@ -251,7 +267,7 @@
           <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=mp3" class="btn-web-dl audio" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
             <span>🎵 Direct Download MP3</span>
           </a>
-          <a href="Goinfi_Video_Downloader_Setup.exe?v=2.1" class="btn-web-dl app-promo" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+          <a href="VideoDownloader4K_Setup.exe?v=2.2" class="btn-web-dl app-promo" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
             <span>⚡ Windows App</span>
           </a>
         `;
@@ -291,3 +307,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+

@@ -1,0 +1,106 @@
+"""
+Security regression tests for VideoDownloader4K backend guards (SSRF, injection, rate limiting, CORS).
+Runs completely offline using mocked DNS; FastAPI endpoint tests run when fastapi is installed.
+"""
+import unittest
+from unittest.mock import patch
+
+import security_guards
+
+try:
+    from fastapi.testclient import TestClient
+    import server_app
+    HAS_FASTAPI = True
+except ImportError:
+    HAS_FASTAPI = False
+
+
+class SecurityGuardsTestCase(unittest.TestCase):
+    def test_rejects_loopback_and_private_ips(self):
+        for bad_ip in ("127.0.0.1", "10.0.0.1", "172.16.0.5", "192.168.1.1", "169.254.169.254", "::1", "::ffff:127.0.0.1"):
+            self.assertFalse(security_guards.is_public_ip(bad_ip), f"Should reject {bad_ip}")
+        self.assertTrue(security_guards.is_public_ip("142.250.190.46"))
+
+    def test_rejects_ssrf_schemes_ips_and_metadata(self):
+        bad_urls = [
+            "http://127.0.0.1:8088/health",
+            "http://169.254.169.254/latest/meta-data/",
+            "file:///etc/passwd",
+            "gopher://127.0.0.1:6379/_INFO",
+            "https://user:pass@youtube.com/watch?v=123",
+            "https://youtube.com:8443/watch?v=123",
+            "https://evil-ssrf.example.com/payload",
+            "--exec=touch /tmp/pwned",
+            "https://youtube.com/watch?v=1\x00evil",
+        ]
+        for u in bad_urls:
+            with self.assertRaises(ValueError, msg=f"Expected rejection for {u}"):
+                security_guards.validate_external_url(
+                    u, allowed_domains=security_guards.ALLOWED_VIDEO_SOURCE_DOMAINS
+                )
+
+    def test_rejects_dns_rebinding_to_private_ip(self):
+        with patch("security_guards.socket.getaddrinfo") as mock_dns:
+            mock_dns.return_value = [(2, 1, 6, "", ("127.0.0.1", 443))]
+            with self.assertRaises(ValueError):
+                security_guards.validate_external_url(
+                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    allowed_domains=security_guards.ALLOWED_VIDEO_SOURCE_DOMAINS,
+                )
+
+    def test_allows_public_allowlisted_url(self):
+        with patch("security_guards.socket.getaddrinfo") as mock_dns:
+            mock_dns.return_value = [(2, 1, 6, "", ("142.250.190.46", 443))]
+            norm_url, ip = security_guards.validate_external_url(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                allowed_domains=security_guards.ALLOWED_VIDEO_SOURCE_DOMAINS,
+            )
+            self.assertEqual(ip, "142.250.190.46")
+            self.assertTrue(norm_url.startswith("https://www.youtube.com/"))
+
+    def test_format_validation_rejects_flag_injection(self):
+        for bad_fmt in ("720 --exec id", "mp4;rm -rf /", "../etc/passwd", "99999"):
+            with self.assertRaises(ValueError):
+                security_guards.validate_format_option(bad_fmt)
+        self.assertEqual(security_guards.validate_format_option("1080"), "1080")
+        self.assertEqual(security_guards.validate_format_option("mp3"), "mp3")
+
+    def test_sanitize_filename_blocks_traversal(self):
+        safe = security_guards.sanitize_filename("../../etc/passwd\r\nSet-Cookie: x=1")
+        self.assertNotIn("/", safe)
+        self.assertNotIn("..", safe)
+        self.assertNotIn("\r", safe)
+
+    def test_rate_limiter_enforces_429_threshold(self):
+        limiter = security_guards.SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
+        self.assertTrue(limiter.allow("1.2.3.4"))
+        self.assertTrue(limiter.allow("1.2.3.4"))
+        self.assertFalse(limiter.allow("1.2.3.4"))
+        self.assertTrue(limiter.allow("5.6.7.8"))
+
+
+@unittest.skipUnless(HAS_FASTAPI, "fastapi not installed in local Windows Python")
+class FastApiEndpointSecurityTestCase(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(server_app.app)
+
+    def test_api_info_blocks_ssrf_and_does_not_leak_cors_wildcard(self):
+        resp = self.client.get(
+            "/info",
+            params={"url": "http://127.0.0.1:8088/health"},
+            headers={"Origin": "https://evil.example.com"},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertNotIn("access-control-allow-origin", {k.lower() for k in resp.headers.keys()})
+
+    def test_api_allows_only_official_cors_origin(self):
+        resp = self.client.get(
+            "/health",
+            headers={"Origin": "https://videodownloader4k.com"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("access-control-allow-origin"), "https://videodownloader4k.com")
+
+
+if __name__ == "__main__":
+    unittest.main()

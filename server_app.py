@@ -1,210 +1,264 @@
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+import yt_dlp
 import os
-import re
-import urllib.parse
+import shutil
+import tempfile
+import threading
+import time
 import urllib.request
 import json
-import yt_dlp
-from yt_dlp.networking.impersonate import ImpersonateTarget
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse, StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="Goinfi Turbo Media Engine")
+from security_guards import (
+    ALLOWED_CDN_HOSTS,
+    ALLOWED_CORS_ORIGINS,
+    ALLOWED_VIDEO_SOURCE_DOMAINS,
+    SlidingWindowRateLimiter,
+    sanitize_filename,
+    validate_external_url,
+    validate_format_option,
+)
+
+app = FastAPI(title="VideoDownloader4K API", docs_url=None, redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
-COOKIE_FILE = "/opt/goinfi-downloader/cookies.txt"
+INFO_LIMITER = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
+DOWNLOAD_LIMITER = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
+DOWNLOAD_SEMAPHORE = threading.BoundedSemaphore(value=3)
+
+MAX_DURATION_SECONDS = 1800  # 30 minutes
+MAX_FILESIZE_BYTES = 500 * 1024 * 1024  # 500 MB
+
+
+def _client_ip(request: Request) -> str:
+    # Only trust X-Real-IP / X-Forwarded-For from local reverse proxy
+    if request.client and request.client.host in ("127.0.0.1", "::1"):
+        fwd = request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "0.0.0.0"
+
 
 def get_ytdl_opts(custom_opts=None):
     opts = {
-        'quiet': True,
-        'no_warnings': True,
-        'extract_flat': False,
+        "quiet": True,
+        "no_warnings": True,
+        "no_color": True,
+        "noplaylist": True,
+        "socket_timeout": 15,
+        "max_filesize": MAX_FILESIZE_BYTES,
+        "match_filter": yt_dlp.utils.match_filter_func(f"duration <= {MAX_DURATION_SECONDS}"),
+        "http_headers": {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        },
     }
-    try:
-        opts['impersonate'] = ImpersonateTarget.from_str('chrome')
-    except Exception:
-        pass
-    if os.path.exists(COOKIE_FILE) and os.path.getsize(COOKIE_FILE) > 50:
-        opts['cookiefile'] = COOKIE_FILE
     if custom_opts:
         opts.update(custom_opts)
     return opts
 
+
 def is_tiktok(url: str) -> bool:
-    return any(d in url.lower() for d in ['tiktok.com', 'douyin.com', 'vm.tiktok.com', 'vt.tiktok.com'])
+    u = url.lower()
+    return "tiktok.com" in u
+
 
 def extract_tiktok(url: str):
-    api_url = f"https://www.tikwm.com/api/?url={urllib.parse.quote(url)}"
-    req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-    with urllib.request.urlopen(req, timeout=12) as resp:
-        res = json.loads(resp.read().decode('utf-8'))
-        if res.get('code') == 0 and 'data' in res:
-            d = res['data']
+    validated_url, _ = validate_external_url(url, allowed_domains=("tiktok.com", "vt.tiktok.com", "vm.tiktok.com"))
+    api_url = f"https://www.tikwm.com/api/?url={urllib.parse.quote(validated_url, safe='')}"
+    validate_external_url(api_url, allowed_domains=("tikwm.com",), require_https=True)
+    req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        if data.get("code") == 0 and data.get("data"):
+            d = data["data"]
             return {
-                "success": True,
-                "title": d.get('title') or 'TikTok Video',
-                "author": d.get('author', {}).get('nickname') or d.get('author', {}).get('unique_id') or 'TikTok Creator',
-                "thumbnail": d.get('cover') or d.get('origin_cover') or '',
-                "duration": d.get('duration') or 0,
-                "platform": "TikTok",
-                "has_1080p": False,
-                "has_720p": True,
-                "direct_video": d.get('play'),
-                "direct_audio": d.get('music')
+                "title": d.get("title") or "TikTok Video",
+                "thumbnail": d.get("cover") or d.get("origin_cover") or "",
+                "duration": d.get("duration") or 0,
+                "play_url": d.get("play"),
+                "hdplay_url": d.get("hdplay"),
+                "music_url": d.get("music"),
             }
-        else:
-            raise Exception(res.get('msg') or "TikTok parsing failed")
+    return None
+
 
 @app.get("/health")
 def health():
-    return {
-        "status": "ok",
-        "engine": "Goinfi Turbo Media Core 2.0",
-        "cookies_loaded": os.path.exists(COOKIE_FILE) and os.path.getsize(COOKIE_FILE) > 50
-    }
+    return {"status": "ok"}
+
 
 @app.get("/info")
-def get_info(url: str = Query(...)):
-    clean_url = urllib.parse.unquote(url).strip()
-    
-    # 1. Try TikTok Turbo Handler
-    if is_tiktok(clean_url):
-        try:
-            info = extract_tiktok(clean_url)
-            return info
-        except Exception as e:
-            # Fall through to yt-dlp if TikWM has an issue
-            pass
+def get_info(request: Request, url: str = Query(..., max_length=2048)):
+    if not INFO_LIMITER.allow(_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment.")
 
-    # 2. General yt-dlp Handler (YouTube, Instagram, Facebook, etc.)
-    ydl_opts = get_ytdl_opts({'skip_download': True})
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(clean_url, download=False)
+        validated_url, _ = validate_external_url(
+            url, allowed_domains=ALLOWED_VIDEO_SOURCE_DOMAINS, require_https=False
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    try:
+        if is_tiktok(validated_url):
+            tt = extract_tiktok(validated_url)
+            if tt:
+                return {
+                    "success": True,
+                    "title": tt["title"],
+                    "thumbnail": tt["thumbnail"],
+                    "duration": tt["duration"],
+                }
+
+        with yt_dlp.YoutubeDL(get_ytdl_opts()) as ydl:
+            info = ydl.extract_info(validated_url, download=False)
             return {
                 "success": True,
-                "title": info.get('title', 'Video Media'),
-                "author": info.get('uploader') or info.get('channel') or 'Online Creator',
-                "thumbnail": info.get('thumbnail') or '',
-                "duration": info.get('duration') or 0,
-                "platform": info.get('extractor_key') or 'Online Video',
-                "has_1080p": True,
-                "has_720p": True
+                "title": info.get("title", "Video"),
+                "thumbnail": info.get("thumbnail", ""),
+                "duration": info.get("duration", 0),
             }
-    except Exception as e:
-        return JSONResponse(status_code=400, content={"success": False, "message": str(e)})
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not extract metadata for this URL.")
+
 
 @app.get("/download")
-def download_stream(url: str = Query(...), format: str = Query('720')):
-    clean_url = urllib.parse.unquote(url).strip()
-    
-    # 1. Direct TikTok Turbo Stream
-    if is_tiktok(clean_url):
-        try:
-            tt_data = extract_tiktok(clean_url)
-            safe_title = re.sub(r'[^a-zA-Z0-9_\- ]', '_', tt_data['title'])[:50].strip() or "tiktok_video"
-            if format == 'mp3' and tt_data.get('direct_audio'):
-                target_url = tt_data['direct_audio']
-                download_name = f"{safe_title}.mp3"
-                content_type = "audio/mpeg"
-            else:
-                target_url = tt_data['direct_video']
-                download_name = f"{safe_title}.mp4"
-                content_type = "video/mp4"
-
-            req = urllib.request.Request(target_url, headers={'User-Agent': 'Mozilla/5.0'})
-            resp = urllib.request.urlopen(req, timeout=30)
-            file_size = resp.headers.get('Content-Length')
-            headers = {
-                "Content-Disposition": f'attachment; filename="{download_name}"',
-                "Cache-Control": "no-cache",
-            }
-            if file_size:
-                headers["Content-Length"] = str(file_size)
-
-            def iter_remote():
-                try:
-                    while True:
-                        chunk = resp.read(1024 * 128)
-                        if not chunk:
-                            break
-                        yield chunk
-                finally:
-                    resp.close()
-
-            return StreamingResponse(iter_remote(), media_type=content_type, headers=headers)
-        except Exception as e:
-            # Fallback to yt-dlp
-            pass
-
-    # 2. General yt-dlp Stream
-    temp_dir = "/tmp/goinfi_cache"
-    os.makedirs(temp_dir, exist_ok=True)
-    
-    ydl_opts_base = {}
-    if format == 'mp3':
-        ydl_opts_base['format'] = 'bestaudio/best'
-        ydl_opts_base['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'}]
-        ext = 'mp3'
-    elif format == '1080':
-        ydl_opts_base['format'] = 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best'
-        ydl_opts_base['merge_output_format'] = 'mp4'
-        ext = 'mp4'
-    else:
-        ydl_opts_base['format'] = 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best'
-        ydl_opts_base['merge_output_format'] = 'mp4'
-        ext = 'mp4'
-
-    out_template = f"{temp_dir}/%(id)s_{format}.%(ext)s"
-    ydl_opts = get_ytdl_opts({
-        **ydl_opts_base,
-        'outtmpl': out_template,
-        'max_filesize': 1000 * 1024 * 1024,
-    })
+def download_stream(
+    request: Request,
+    url: str = Query(..., max_length=2048),
+    format: str = Query("720"),
+):
+    if not DOWNLOAD_LIMITER.allow(_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many download requests. Please wait.")
 
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            meta = ydl.extract_info(clean_url, download=True)
-            filename = ydl.prepare_filename(meta)
-            target_file = f"{os.path.splitext(filename)[0]}.{ext}"
+        validated_url, _ = validate_external_url(
+            url, allowed_domains=ALLOWED_VIDEO_SOURCE_DOMAINS, require_https=False
+        )
+        safe_format = validate_format_option(format)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
-        if not os.path.exists(target_file):
-            raise HTTPException(status_code=500, detail="File processing failed")
+    if not DOWNLOAD_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Server is busy processing other downloads. Try again shortly.")
 
-        title = meta.get('title', 'video')
-        safe_title = re.sub(r'[^a-zA-Z0-9_\- ]', '_', title)[:60].strip() or "video"
-        download_name = f"{safe_title}.{ext}"
-        file_size = os.path.getsize(target_file)
+    tmp_dir = None
+    try:
+        if is_tiktok(validated_url):
+            tt = extract_tiktok(validated_url)
+            if tt:
+                media_url = tt["music_url"] if safe_format == "mp3" else (tt["hdplay_url"] or tt["play_url"])
+                if media_url:
+                    validate_external_url(media_url, allowed_domains=ALLOWED_CDN_HOSTS, require_https=True)
+                    ext = "mp3" if safe_format == "mp3" else "mp4"
+                    mime = "audio/mpeg" if safe_format == "mp3" else "video/mp4"
+                    safe_name = sanitize_filename(tt["title"], "tiktok_video")
+
+                    def iter_remote():
+                        total = 0
+                        try:
+                            req = urllib.request.Request(media_url, headers={"User-Agent": "Mozilla/5.0"})
+                            with urllib.request.urlopen(req, timeout=30) as resp:
+                                while True:
+                                    chunk = resp.read(65536)
+                                    if not chunk:
+                                        break
+                                    total += len(chunk)
+                                    if total > MAX_FILESIZE_BYTES:
+                                        break
+                                    yield chunk
+                        finally:
+                            DOWNLOAD_SEMAPHORE.release()
+
+                    return StreamingResponse(
+                        iter_remote(),
+                        media_type=mime,
+                        headers={
+                            "Content-Disposition": f'attachment; filename="{safe_name}.{ext}"',
+                            "X-Content-Type-Options": "nosniff",
+                        },
+                    )
+
+        tmp_dir = tempfile.mkdtemp(prefix="vd4k_")
+        out_tmpl = os.path.join(tmp_dir, "media.%(ext)s")
+
+        if safe_format == "mp3":
+            opts = get_ytdl_opts(
+                {
+                    "format": "bestaudio/best",
+                    "outtmpl": out_tmpl,
+                    "postprocessors": [
+                        {
+                            "key": "FFmpegExtractAudio",
+                            "preferredcodec": "mp3",
+                            "preferredquality": "192",
+                        }
+                    ],
+                }
+            )
+            ext = "mp3"
+            mime = "audio/mpeg"
+        else:
+            height_cap = "1080" if safe_format in ("1080", "4k") else safe_format
+            opts = get_ytdl_opts(
+                {
+                    "format": f"bestvideo[height<={height_cap}][ext=mp4]+bestaudio[ext=m4a]/best[height<={height_cap}][ext=mp4]/best[ext=mp4]/best",
+                    "outtmpl": out_tmpl,
+                    "merge_output_format": "mp4",
+                }
+            )
+            ext = "mp4"
+            mime = "video/mp4"
+
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(validated_url, download=True)
+            title = sanitize_filename(info.get("title", "video"), "video")
+
+        files = [os.path.join(tmp_dir, f) for f in os.listdir(tmp_dir) if os.path.isfile(os.path.join(tmp_dir, f))]
+        if not files:
+            raise HTTPException(status_code=500, detail="Media file generation failed.")
+
+        target_file = files[0]
+        if os.path.getsize(target_file) > MAX_FILESIZE_BYTES:
+            raise HTTPException(status_code=413, detail="Requested media exceeds maximum allowed size.")
 
         def iterfile():
             try:
-                with open(target_file, mode="rb") as f:
-                    while chunk := f.read(1024 * 1024):
+                with open(target_file, mode="rb") as file_like:
+                    while True:
+                        chunk = file_like.read(65536)
+                        if not chunk:
+                            break
                         yield chunk
             finally:
-                if os.path.exists(target_file):
-                    try:
-                        os.remove(target_file)
-                    except Exception:
-                        pass
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+                DOWNLOAD_SEMAPHORE.release()
 
-        content_type = "audio/mpeg" if ext == "mp3" else "video/mp4"
-        headers = {
-            "Content-Disposition": f'attachment; filename="{download_name}"',
-            "Content-Length": str(file_size),
-            "Cache-Control": "no-cache"
-        }
-        return StreamingResponse(iterfile(), media_type=content_type, headers=headers)
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8088)
+        return StreamingResponse(
+            iterfile(),
+            media_type=mime,
+            headers={
+                "Content-Disposition": f'attachment; filename="{title}.{ext}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    except HTTPException:
+        if tmp_dir:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        DOWNLOAD_SEMAPHORE.release()
+        raise
+    except Exception:
+        if tmp_dir:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        DOWNLOAD_SEMAPHORE.release()
+        raise HTTPException(status_code=400, detail="Unable to process download for this URL.")
