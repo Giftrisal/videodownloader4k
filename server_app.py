@@ -15,6 +15,7 @@ from security_guards import (
     ALLOWED_CORS_ORIGINS,
     ALLOWED_VIDEO_SOURCE_DOMAINS,
     SlidingWindowRateLimiter,
+    safe_urlopen,
     sanitize_filename,
     validate_external_url,
     validate_format_option,
@@ -73,9 +74,7 @@ def is_tiktok(url: str) -> bool:
 def extract_tiktok(url: str):
     validated_url, _ = validate_external_url(url, allowed_domains=("tiktok.com", "vt.tiktok.com", "vm.tiktok.com"))
     api_url = f"https://www.tikwm.com/api/?url={urllib.parse.quote(validated_url, safe='')}"
-    validate_external_url(api_url, allowed_domains=("tikwm.com",), require_https=True)
-    req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with safe_urlopen(api_url, allowed_domains=("tikwm.com",), require_https=True, timeout=15) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         if data.get("code") == 0 and data.get("data"):
             d = data["data"]
@@ -167,8 +166,7 @@ def download_stream(
                     def iter_remote():
                         total = 0
                         try:
-                            req = urllib.request.Request(media_url, headers={"User-Agent": "Mozilla/5.0"})
-                            with urllib.request.urlopen(req, timeout=30) as resp:
+                            with safe_urlopen(media_url, allowed_domains=ALLOWED_CDN_HOSTS, require_https=True, timeout=30) as resp:
                                 while True:
                                     chunk = resp.read(65536)
                                     if not chunk:

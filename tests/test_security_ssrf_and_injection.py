@@ -82,6 +82,12 @@ class SecurityGuardsTestCase(unittest.TestCase):
                     bad_cdn, allowed_domains=security_guards.ALLOWED_CDN_HOSTS, require_https=True
                 )
 
+    def test_safe_redirect_handler_blocks_internal_redirect(self):
+        handler = security_guards.SafeRedirectHandler(security_guards.ALLOWED_CDN_HOSTS, require_https=True)
+        for bad_target in ("http://127.0.0.1:8088/health", "https://169.254.169.254/latest", "https://evil.example.com/a.mp4"):
+            with self.assertRaises(ValueError):
+                handler.redirect_request(None, None, 302, "Found", {}, bad_target)
+
     def test_rate_limiter_enforces_429_threshold(self):
         limiter = security_guards.SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
         self.assertTrue(limiter.allow("1.2.3.4"))

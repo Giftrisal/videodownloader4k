@@ -185,3 +185,26 @@ class SlidingWindowRateLimiter:
                 return False
             q.append(now)
             return True
+
+
+import urllib.request
+
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validates every HTTP redirect destination against SSRF allowlist & post-DNS public IP checks."""
+
+    def __init__(self, allowed_domains: Iterable[str], require_https: bool = True) -> None:
+        super().__init__()
+        self.allowed_domains = tuple(allowed_domains)
+        self.require_https = require_https
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        validate_external_url(newurl, allowed_domains=self.allowed_domains, require_https=self.require_https)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def safe_urlopen(url: str, *, allowed_domains: Iterable[str], require_https: bool = True, timeout: int = 15):
+    validate_external_url(url, allowed_domains=allowed_domains, require_https=require_https)
+    opener = urllib.request.build_opener(SafeRedirectHandler(allowed_domains, require_https=require_https))
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    return opener.open(req, timeout=timeout)
