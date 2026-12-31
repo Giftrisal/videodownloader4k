@@ -71,6 +71,17 @@ class SecurityGuardsTestCase(unittest.TestCase):
         self.assertNotIn("..", safe)
         self.assertNotIn("\r", safe)
 
+    def test_rejects_ipv6_ula_and_link_local(self):
+        for bad_ip in ("fc00::1", "fd12:3456::1", "fe80::1", "::", "::ffff:169.254.169.254", "::ffff:10.0.0.1"):
+            self.assertFalse(security_guards.is_public_ip(bad_ip), f"Should reject {bad_ip}")
+
+    def test_rejects_redirect_or_untrusted_cdn_hosts(self):
+        for bad_cdn in ("https://127.0.0.1/video.mp4", "http://tikwm.com/video.mp4", "https://evil.com/video.mp4"):
+            with self.assertRaises(ValueError):
+                security_guards.validate_external_url(
+                    bad_cdn, allowed_domains=security_guards.ALLOWED_CDN_HOSTS, require_https=True
+                )
+
     def test_rate_limiter_enforces_429_threshold(self):
         limiter = security_guards.SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
         self.assertTrue(limiter.allow("1.2.3.4"))
