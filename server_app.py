@@ -57,6 +57,8 @@ def get_ytdl_opts(custom_opts=None):
         "socket_timeout": 15,
         "max_filesize": MAX_FILESIZE_BYTES,
         "match_filter": yt_dlp.utils.match_filter_func(f"duration <= {MAX_DURATION_SECONDS}"),
+        "allowed_extractors": ["youtube", "TikTok", "Instagram", "facebook", "vimeo", "dailymotion", "twitch", "twitter", "Reddit"],
+        "postprocessor_args": {"ffmpeg": ["-protocol_whitelist", "file,https,tcp,tls"]},
         "http_headers": {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         },

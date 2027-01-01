@@ -119,5 +119,85 @@ class FastApiEndpointSecurityTestCase(unittest.TestCase):
         self.assertEqual(resp.headers.get("access-control-allow-origin"), "https://videodownloader4k.com")
 
 
+    def test_ytdl_opts_enforces_protocol_and_resource_limits(self):
+        opts = server_app.get_ytdl_opts()
+        self.assertTrue(opts["noplaylist"])
+        self.assertEqual(opts["max_filesize"], server_app.MAX_FILESIZE_BYTES)
+        self.assertIn("-protocol_whitelist", opts["postprocessor_args"]["ffmpeg"])
+        self.assertEqual(opts["postprocessor_args"]["ffmpeg"][1], "file,https,tcp,tls")
+
+    def test_synthetic_download_and_temp_cleanup(self):
+        import glob, tempfile
+        class FakeYDL:
+            def __init__(self, opts): self.opts = opts
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def extract_info(self, url, download=False):
+                if download:
+                    with open(self.opts["outtmpl"].replace("%(ext)s", "mp4"), "wb") as f:
+                        f.write(b"SYNTHETIC_MP4_OK")
+                return {"title": "Synthetic Test Video", "thumbnail": "", "duration": 12}
+
+        before = set(glob.glob(tempfile.gettempdir() + "/vd4k_*"))
+        with patch("security_guards.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("142.250.190.46", 443))]),              patch("server_app.yt_dlp.YoutubeDL", FakeYDL):
+            resp = self.client.get("/download", params={"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "format": "720"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.content, b"SYNTHETIC_MP4_OK")
+        self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
+        self.assertIn("Synthetic_Test_Video.mp4", resp.headers.get("content-disposition", ""))
+        after = set(glob.glob(tempfile.gettempdir() + "/vd4k_*"))
+        self.assertEqual(before, after)
+
+    def test_failed_download_cleans_up_temp_dir_and_releases_semaphore(self):
+        import glob, tempfile
+        class FailingYDL:
+            def __init__(self, opts): self.opts = opts
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def extract_info(self, url, download=False):
+                with open(self.opts["outtmpl"].replace("%(ext)s", "part"), "wb") as f:
+                    f.write(b"PARTIAL")
+                raise RuntimeError("Simulated yt-dlp failure")
+
+        before = set(glob.glob(tempfile.gettempdir() + "/vd4k_*"))
+        with patch("security_guards.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("142.250.190.46", 443))]),              patch("server_app.yt_dlp.YoutubeDL", FailingYDL):
+            resp = self.client.get("/download", params={"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "format": "720"})
+        self.assertEqual(resp.status_code, 400)
+        after = set(glob.glob(tempfile.gettempdir() + "/vd4k_*"))
+        self.assertEqual(before, after)
+        # Semaphore must still be acquirable 3 times
+        for _ in range(3):
+            self.assertTrue(server_app.DOWNLOAD_SEMAPHORE.acquire(blocking=False))
+        for _ in range(3):
+            server_app.DOWNLOAD_SEMAPHORE.release()
+
+    def test_oversized_download_rejected_413_and_cleaned_up(self):
+        import glob, tempfile
+        class BigYDL:
+            def __init__(self, opts): self.opts = opts
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def extract_info(self, url, download=False):
+                with open(self.opts["outtmpl"].replace("%(ext)s", "mp4"), "wb") as f:
+                    f.write(b"X")
+                return {"title": "Too Big", "thumbnail": "", "duration": 12}
+
+        before = set(glob.glob(tempfile.gettempdir() + "/vd4k_*"))
+        with patch("security_guards.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("142.250.190.46", 443))]),              patch("server_app.yt_dlp.YoutubeDL", BigYDL),              patch("server_app.os.path.getsize", return_value=server_app.MAX_FILESIZE_BYTES + 1):
+            resp = self.client.get("/download", params={"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "format": "720"})
+        self.assertEqual(resp.status_code, 413)
+        self.assertEqual(before, set(glob.glob(tempfile.gettempdir() + "/vd4k_*")))
+
+    def test_concurrency_limit_returns_429(self):
+        for _ in range(3):
+            self.assertTrue(server_app.DOWNLOAD_SEMAPHORE.acquire(blocking=False))
+        try:
+            with patch("security_guards.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("142.250.190.46", 443))]):
+                resp = self.client.get("/download", params={"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "format": "720"})
+            self.assertEqual(resp.status_code, 429)
+        finally:
+            for _ in range(3):
+                server_app.DOWNLOAD_SEMAPHORE.release()
+
 if __name__ == "__main__":
     unittest.main()
