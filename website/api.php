@@ -36,11 +36,11 @@ function vd4k_curl_get_json(array $validated, int $timeout = 20): array {
     $res = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    $decoded = is_string($res) && $res !== '' ? json_decode($res, true) : null;
     if (!is_string($res) || $res === '' || $code < 200 || $code >= 400) {
-        return ['ok' => false, 'data' => null];
+        return ['ok' => false, 'code' => $code, 'data' => is_array($decoded) ? $decoded : null];
     }
-    $decoded = json_decode($res, true);
-    return ['ok' => is_array($decoded), 'data' => $decoded];
+    return ['ok' => is_array($decoded), 'code' => $code, 'data' => $decoded];
 }
 
 if ($action === 'progress') {
@@ -67,7 +67,7 @@ if ($action === 'progress') {
     exit;
 }
 
-if ($action === 'info' || $action === 'download') {
+if ($action === 'info' || $action === 'init' || $action === 'download') {
     $targetUrl = trim((string)($_GET['url'] ?? ''));
     $parsedTarget = parse_url($targetUrl);
     if (
@@ -78,7 +78,11 @@ if ($action === 'info' || $action === 'download') {
         isset($parsedTarget['pass'])
     ) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Please enter a valid public video URL.']);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Please enter a valid public video URL.',
+            'message' => 'Please enter a valid public video URL.',
+        ]);
         exit;
     }
 
@@ -100,7 +104,11 @@ if ($action === 'info' || $action === 'download') {
     ];
     if (!vd4k_host_matches_allowlist($parsedTarget['host'], $allowedVideoSourceDomains)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'This platform domain is not supported by the web downloader.']);
+        echo json_encode([
+            'success' => false,
+            'error' => 'This platform domain is not supported by the web downloader.',
+            'message' => 'This platform domain is not supported by the web downloader.',
+        ]);
         exit;
     }
 
@@ -110,21 +118,38 @@ if ($action === 'info' || $action === 'download') {
         $format = '720';
     }
 
-    $upstreamUrl = 'https://loader.to/ajax/download.php?format=' . urlencode($format) . '&url=' . urlencode($targetUrl);
-    $validatedUpstream = vd4k_validate_external_url($upstreamUrl, ['loader.to']);
+    $upstreamUrl = 'https://api.goinfi.biz/info?url=' . urlencode($targetUrl);
+    $validatedUpstream = vd4k_validate_external_url($upstreamUrl, ['api.goinfi.biz']);
     if ($validatedUpstream === null) {
         http_response_code(502);
-        echo json_encode(['success' => false, 'error' => 'Upstream resolver unavailable.']);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Downloader backend unavailable.',
+            'message' => 'Downloader backend unavailable.',
+        ]);
         exit;
     }
 
     $result = vd4k_curl_get_json($validatedUpstream, 25);
     if (!$result['ok']) {
-        http_response_code(502);
-        echo json_encode(['success' => false, 'error' => 'Could not fetch video metadata from upstream provider.']);
+        $detail = is_array($result['data']) ? ($result['data']['detail'] ?? '') : '';
+        $statusCode = ($result['code'] === 400 || $result['code'] === 429) ? $result['code'] : 502;
+        $userMsg = $detail !== ''
+            ? $detail . ' Please use the Desktop App above if the platform blocks server downloads.'
+            : 'Could not fetch video metadata from upstream provider. Please try the Desktop App above.';
+        http_response_code($statusCode);
+        echo json_encode([
+            'success' => false,
+            'error' => $userMsg,
+            'message' => $userMsg,
+        ]);
         exit;
     }
-    echo json_encode($result['data']);
+
+    $data = $result['data'];
+    $data['id'] = $data['id'] ?? 'direct';
+    $data['direct_download_url'] = 'https://api.goinfi.biz/download?url=' . urlencode($targetUrl) . '&format=' . urlencode($format);
+    echo json_encode($data);
     exit;
 }
 

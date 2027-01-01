@@ -132,7 +132,29 @@
               const initRes = await fetch(`api.php?action=init&url=${encodeURIComponent(rawUrl)}&format=${encodeURIComponent(fmt)}`);
               const initJson = await initRes.json();
               if (!initJson || !initJson.success || !initJson.id) {
-                throw new Error(initJson?.message || 'Service is temporarily busy. Please try the Windows App.');
+                throw new Error(initJson?.message || initJson?.error || 'Service is temporarily busy. Please try the Desktop App.');
+              }
+
+              if (initJson.direct_download_url) {
+                let safeHref = '';
+                try {
+                  const u = new URL(initJson.direct_download_url, window.location.origin);
+                  if (u.protocol === 'https:') safeHref = u.href;
+                } catch {}
+                ytStatusEl.textContent = '';
+                if (safeHref) {
+                  const a = document.createElement('a');
+                  a.href = safeHref;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  a.style.cssText = 'color:#059669;font-weight:700;text-decoration:underline;';
+                  a.textContent = '✅ Ready! Click here if download does not start automatically';
+                  ytStatusEl.appendChild(a);
+                  window.open(safeHref, '_blank', 'noopener,noreferrer');
+                } else {
+                  ytStatusEl.textContent = '⚠️ Invalid download link returned. Please try again.';
+                }
+                return;
               }
 
               let done = false;
