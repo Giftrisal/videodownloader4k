@@ -199,5 +199,30 @@ class FastApiEndpointSecurityTestCase(unittest.TestCase):
             for _ in range(3):
                 server_app.DOWNLOAD_SEMAPHORE.release()
 
+    def test_allowed_extractors_include_facebook_reel_and_exclude_generic(self):
+        opts = server_app.get_ytdl_opts()
+        allowed = [x.lower() for x in opts["allowed_extractors"]]
+        self.assertIn("facebook:reel", allowed)
+        self.assertIn("facebookreel", allowed)
+        self.assertIn("facebook", allowed)
+        self.assertIn("instagram", allowed)
+        self.assertIn("tiktok", allowed)
+        self.assertIn("youtube", allowed)
+        self.assertNotIn("generic", allowed)
+
+    def test_error_classification_returns_safe_categories(self):
+        code, key, _ = server_app._classify_extraction_error(Exception("Login required to view this video"))
+        self.assertEqual(code, 403)
+        self.assertEqual(key, "PRIVATE_OR_RESTRICTED")
+
+        code2, key2, _ = server_app._classify_extraction_error(Exception("No suitable extractor found"))
+        self.assertEqual(code2, 400)
+        self.assertEqual(key2, "UNSUPPORTED_PLATFORM")
+
+        code3, key3, _ = server_app._classify_extraction_error(TimeoutError("timed out"))
+        self.assertEqual(code3, 504)
+        self.assertEqual(key3, "NETWORK_TIMEOUT")
+
+
 if __name__ == "__main__":
     unittest.main()

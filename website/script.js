@@ -18,12 +18,58 @@
   const demoBtn = document.getElementById('demo-btn');
   const demoUrlInput = document.getElementById('demo-url');
   const demoResult = document.getElementById('demo-result');
+  const demoError = document.getElementById('demo-error');
   const demoImg = document.getElementById('demo-img');
   const demoTitle = document.getElementById('demo-title');
   const demoChannel = document.getElementById('demo-channel');
   const demoPlatform = document.getElementById('demo-platform');
   const demoQuality = document.getElementById('demo-quality');
   const downloadActions = document.getElementById('download-actions');
+  const DEFAULT_BTN_HTML = '<span>Download</span>';
+
+  const SUPPORTED_DOMAINS = [
+    'youtube.com', 'youtu.be', 'tiktok.com', 'vt.tiktok.com', 'vm.tiktok.com',
+    'instagram.com', 'facebook.com', 'fb.watch', 'vimeo.com', 'dailymotion.com',
+    'twitch.tv', 'x.com', 'twitter.com', 'reddit.com'
+  ];
+
+  function isSupportedDomain(hostname) {
+    const h = (hostname || '').toLowerCase().replace(/\.$/, '');
+    return SUPPORTED_DOMAINS.some((d) => h === d || h.endsWith('.' + d));
+  }
+
+  function clearInlineError() {
+    if (!demoError) return;
+    demoError.style.display = 'none';
+    demoError.classList.add('hidden');
+    demoError.textContent = '';
+  }
+
+  function showInlineError(category, message, offerDesktopApp = false) {
+    if (!demoError) return;
+    demoError.textContent = '';
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = `${category}: `;
+    demoError.appendChild(titleEl);
+    demoError.appendChild(document.createTextNode(message));
+    if (offerDesktopApp) {
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '8px';
+      const a = document.createElement('a');
+      a.href = 'VideoDownloader4K_Setup.exe?v=2.2';
+      a.style.cssText = 'color:#0276DB;font-weight:600;text-decoration:underline;';
+      a.textContent = 'You can also try the Windows Desktop App';
+      wrap.appendChild(a);
+      demoError.appendChild(wrap);
+    }
+    demoError.classList.remove('hidden');
+    demoError.style.display = 'block';
+  }
+
+  function restoreAnalyzeBtn() {
+    demoBtn.disabled = false;
+    demoBtn.innerHTML = DEFAULT_BTN_HTML;
+  }
 
   demoUrlInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -34,14 +80,33 @@
 
   demoBtn.addEventListener('click', async () => {
     const rawUrl = demoUrlInput.value.trim();
+    clearInlineError();
     if (!rawUrl) {
-      alert('Please paste a valid video link (YouTube, TikTok, Facebook, Instagram).');
+      showInlineError('Invalid URL', 'Please paste a valid public video link (YouTube, TikTok, Instagram, or Facebook).');
+      demoUrlInput.focus();
+      return;
+    }
+
+    let parsedInputUrl;
+    try {
+      parsedInputUrl = new URL(rawUrl);
+      if (parsedInputUrl.protocol !== 'http:' && parsedInputUrl.protocol !== 'https:') {
+        throw new Error('scheme');
+      }
+    } catch (_) {
+      showInlineError('Invalid URL', 'Please enter a full http:// or https:// video URL.');
+      demoUrlInput.focus();
+      return;
+    }
+
+    if (!isSupportedDomain(parsedInputUrl.hostname)) {
+      showInlineError('Unsupported platform', 'This platform domain is not supported by the web downloader.');
       demoUrlInput.focus();
       return;
     }
 
     demoBtn.disabled = true;
-    demoBtn.innerHTML = '<span>⚡ Analyzing...</span>';
+    demoBtn.innerHTML = '<span>Analyzing...</span>';
     demoResult.classList.add('hidden');
     downloadActions.innerHTML = '';
 
@@ -56,9 +121,7 @@
       if (isYouTube) {
         const ytMatch = rawUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
         if (!ytMatch) {
-          alert('Invalid YouTube URL. Please check the video link.');
-          demoBtn.disabled = false;
-          demoBtn.innerHTML = '<span>⚡ Download Video</span>';
+          showInlineError('Invalid URL', 'That YouTube link does not contain a valid video ID.');
           return;
         }
 
@@ -267,45 +330,87 @@
       // 3. GENERAL / FACEBOOK / INSTAGRAM (Via Private Hetzner Core)
       // =======================================================================
       let videoInfo = null;
+      let errCategory = 'Server-side extraction unavailable';
+      let errMessage = 'Could not extract video info from this link.';
+      let offerDesktop = true;
+
       try {
         const infoRes = await fetch(`${HETZNER_API}/info?url=${encodeURIComponent(rawUrl)}`, { cache: 'no-store' });
         const infoJson = await infoRes.json();
-        if (infoJson && infoJson.success) {
+        if (infoRes.ok && infoJson && infoJson.success) {
           videoInfo = infoJson;
+        } else {
+          const detailObj = infoJson && infoJson.detail && typeof infoJson.detail === 'object' ? infoJson.detail : null;
+          const code = detailObj ? detailObj.code : '';
+          const msg = detailObj ? detailObj.message : (typeof infoJson?.detail === 'string' ? infoJson.detail : '');
+          if (code === 'PRIVATE_OR_RESTRICTED' || infoRes.status === 403) {
+            errCategory = 'Private or restricted video';
+          } else if (code === 'UNSUPPORTED_PLATFORM') {
+            errCategory = 'Unsupported platform';
+            offerDesktop = false;
+          } else if (code === 'PROVIDER_UNAVAILABLE' || infoRes.status === 429) {
+            errCategory = 'Provider temporarily unavailable';
+          } else if (code === 'SIZE_LIMIT_EXCEEDED' || infoRes.status === 413) {
+            errCategory = 'Download size limit';
+          } else if (code === 'NETWORK_TIMEOUT' || infoRes.status === 504) {
+            errCategory = 'Network timeout';
+          } else if (code === 'PROCESSING_FAILED') {
+            errCategory = 'Processing failure';
+          } else if (infoRes.status === 400 && msg && /domain|url|allowlist/i.test(msg)) {
+            errCategory = 'Unsupported platform';
+            offerDesktop = false;
+          }
+          if (msg) errMessage = msg;
         }
-      } catch (_) {}
+      } catch (_) {
+        errCategory = 'Network timeout';
+        errMessage = 'Unable to reach the extraction server. Please try again shortly.';
+      }
 
       if (videoInfo) {
         demoPlatform.textContent = videoInfo.platform || 'Online Video';
-        if (demoQuality) demoQuality.textContent = 'Clean HD Stream';
-        demoTitle.textContent = videoInfo.title;
-        demoChannel.textContent = videoInfo.author;
+        const maxH = Number(videoInfo.max_height || 0);
+        if (demoQuality) {
+          demoQuality.textContent = maxH >= 2160 ? 'Up to 4K' : maxH >= 1080 ? 'Up to 1080p HD' : maxH >= 720 ? 'Up to 720p HD' : 'MP4 / MP3';
+        }
+        demoTitle.textContent = videoInfo.title || 'Video';
+        demoChannel.textContent = videoInfo.author || 'Public Creator';
         demoImg.src = videoInfo.thumbnail || '';
 
-        downloadActions.innerHTML = `
-          <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=720" class="btn-web-dl video" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
-            <span>⬇️ Direct Download MP4 (HD)</span>
-          </a>
-          <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=mp3" class="btn-web-dl audio" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
-            <span>🎵 Direct Download MP3</span>
-          </a>
+        const formats = Array.isArray(videoInfo.formats) && videoInfo.formats.length > 0 ? videoInfo.formats : ['720', 'mp3'];
+        const buttons = [];
+        for (const fmt of formats) {
+          if (fmt === 'mp3') {
+            buttons.push(`
+              <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=mp3" class="btn-web-dl audio" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                <span>🎵 Direct Download MP3</span>
+              </a>
+            `);
+          } else {
+            const label = fmt === '4k' ? '4K MP4' : `${fmt}p MP4`;
+            buttons.push(`
+              <a href="${HETZNER_API}/download?url=${encodeURIComponent(rawUrl)}&format=${encodeURIComponent(fmt)}" class="btn-web-dl video" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                <span>⬇️ Download ${label}</span>
+              </a>
+            `);
+          }
+        }
+        buttons.push(`
           <a href="VideoDownloader4K_Setup.exe?v=2.2" class="btn-web-dl app-promo" style="font-size: 14px; padding: 12px 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
             <span>⚡ Windows App</span>
           </a>
-        `;
+        `);
+        downloadActions.innerHTML = buttons.join('');
 
         demoResult.classList.remove('hidden');
-        demoBtn.disabled = false;
-        demoBtn.innerHTML = '<span>⚡ Download Video</span>';
         return;
       }
 
-      alert('Could not fetch video info. Please make sure the video is public and active.');
+      showInlineError(errCategory, errMessage, offerDesktop);
     } catch (err) {
-      alert('Error analyzing video. Please check the URL and try again.');
+      showInlineError('Processing failure', 'Error analyzing video. Please check the URL and try again.', true);
     } finally {
-      demoBtn.disabled = false;
-      demoBtn.innerHTML = '<span>⚡ Download Video</span>';
+      restoreAnalyzeBtn();
     }
   });
 });
